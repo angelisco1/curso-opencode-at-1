@@ -1,34 +1,36 @@
 ---
 name: plan-feature
-description: crea un plan accionable en Markdown dentro de plans/. Usala cuando tengas que planificar una nueva funcionalidad o la corrección de un bug.
+description: busca la issue en el repositorio con GitHub CLI (gh) y crea un plan accionable como comentario de esa issue. Usala cuando tengas que planificar una nueva funcionalidad o la corrección de un bug.
 ---
 
 # Planificar una funcionalidad o un bug
 
-Crea un plan de implementación; no implementes la funcionalidad ni el arreglo durante esta skill.
+Crea un plan de implementación y publícalo como **comentario de la issue** correspondiente usando GitHub CLI (`gh`). No implementes la funcionalidad ni el arreglo durante esta skill.
+
+## Requisitos previos
+
+1. Comprueba que `gh` está instalado y autenticado con `gh auth status`. Si falla, informa al usuario y detén la skill sin planificar.
+2. Trabaja sobre el repositorio remoto del proyecto actual (`gh repo view` o `git remote get-url origin`). Si el directorio no es un repositorio con remoto en GitHub, informa y detén.
 
 ## Flujo de trabajo
 
-1. **Entiende la petición.** Determina si es una funcionalidad o un bug, el resultado esperado y el número de issue.
-   - Si falta información imprescindible para definir el objetivo o el número de issue, pregunta antes de crear el archivo.
+1. **Localiza la issue con `gh`.**
+   - Si el usuario indica el número, obtén su contenido con:
+     ```bash
+     gh issue view <num> --json number,title,body,labels,state,url
+     ```
+   - Si no lo indica, búscala con `gh issue list --search "<palabras clave de la petición>" --state open --limit 20`. Si hay varias candidatas, muéstraselas al usuario y pídele que elija; si solo hay una coincidencia clara, confírmala brevemente y continúa.
+   - Si la issue no existe o está cerrada, pregunta al usuario antes de continuar.
+2. **Entiende la petición.** A partir del título y el cuerpo de la issue, determina si es una funcionalidad o un bug, y el resultado esperado.
+   - Si falta información imprescindible para definir el objetivo, pregunta antes de redactar el plan.
    - Si una duda no impide planificar, no bloquees el trabajo: regístrala en `Dudas abiertas` y explicita cualquier supuesto en `Decisiones tomadas`.
-2. **Investiga el contexto mínimo necesario.** Lee las instrucciones del repositorio, la documentación relacionada y el código y las pruebas afectados. Para un bug, localiza la causa probable y cómo reproducirlo; para una funcionalidad, identifica el flujo actual y los puntos de extensión.
+3. **Investiga el contexto mínimo necesario.** Lee las instrucciones del repositorio, la documentación relacionada y el código y las pruebas afectados. Para un bug, localiza la causa probable y cómo reproducirlo; para una funcionalidad, identifica el flujo actual y los puntos de extensión.
    - No afirmes como hecho algo que no hayas comprobado.
    - Respeta la arquitectura, las convenciones y los comandos de verificación existentes.
    - Limítate a proponer los cambios necesarios; no amplíes el alcance con refactorizaciones ajenas.
-3. **Lee la plantilla** `assets/template.md` y úsala como estructura obligatoria del plan.
-4. **Genera el nombre y la ruta.** Crea `plans/` en la raíz del proyecto si no existe y guarda el plan como:
-
-   ```text
-   plans/<fecha>-<num_issue>-<breve_descripcion>.md
-   ```
-
-   - `<fecha>`: fecha local actual en formato `YYYY-MM-DD`; obténla con `date +%F`.
-   - `<num_issue>`: identificador numérico de la issue, sin `#` ni otros prefijos.
-   - `<breve_descripcion>`: entre 2 y 5 palabras en minúsculas y kebab-case, sin acentos ni caracteres especiales.
-   - Ejemplo: `plans/2026-11-26-123-validar-categoria-duplicada.md`.
-   - No sobrescribas un plan existente sin confirmación.
-5. **Redacta el plan en español** sustituyendo todos los placeholders de la plantilla:
+4. **Lee la plantilla** `assets/template.md` y úsala como estructura obligatoria del plan.
+5. **Comprueba si la issue ya tiene un plan.** Revisa los comentarios con `gh issue view <num> --comments`. Si ya existe un comentario con estructura de plan (metadatos con `estado` y sección `## Tareas`), pregunta al usuario si deseas reemplazarlo o detener la planificación; no lo sobrescribas sin confirmación.
+6. **Redacta el plan en español** sustituyendo todos los placeholders de la plantilla:
    - Completa los metadatos y mantén un objetivo concreto y verificable.
    - Delimita explícitamente qué entra y qué queda fuera del alcance.
    - Incluye en el contexto inicial el comportamiento actual, el esperado, la causa conocida o probable de un bug, los archivos y símbolos relevantes, las pruebas existentes y las restricciones técnicas.
@@ -38,10 +40,19 @@ Crea un plan de implementación; no implementes la funcionalidad ni el arreglo d
    - Escribe criterios de aceptación observables y comprobables, cada uno con su checkbox. Incluye la verificación completa pertinente y la ausencia de regresiones.
    - Registra las decisiones que tomes por tu cuenta junto con su justificación. No las ocultes como requisitos del usuario.
    - Deja todos los checkboxes sin marcar en un plan nuevo.
-6. **Verifica el resultado.** Vuelve a leer el archivo y comprueba que:
-   - El nombre y la ubicación cumplen el formato indicado.
+7. **Publica el plan como comentario de la issue.**
+   - Guarda el plan en un archivo temporal dentro de `/tmp/opencode` (por ejemplo, `/tmp/opencode/plan-issue-<num>.md`), porque los planes largos no se deben pasar inline.
+   - Publícalo con:
+     ```bash
+     gh issue comment <num> --body-file /tmp/opencode/plan-issue-<num>.md
+     ```
+   - Si el envío falla, reintenta una vez; si vuelve a fallar, informa al usuario y no des por planificada la issue.
+8. **Verifica el resultado.** Vuelve a leer el comentario publicado (`gh issue view <num> --comments`) y comprueba que:
+   - El plan quedó como comentario de la issue correcta.
    - No quedan placeholders sin sustituir ni secciones obligatorias vacías.
    - Todas las tareas duran entre 5 y 10 minutos e incluyen código y test.
    - Las tareas y los criterios de aceptación usan checkboxes.
    - El plan permite ejecutar y validar el trabajo sin depender de contexto no documentado.
-7. **Responde de forma concisa** con la ruta del plan y, si las hay, las dudas que requieran atención del usuario.
+   Si detectas problemas, corrige el cuerpo con `gh issue comment <num> --edit-last --body-file /tmp/opencode/plan-issue-<num>.md` (solo si tu comentario es el último) o edita el comentario concreto con `gh api -X PATCH repos/{owner}/{repo}/issues/comments/<id_comentario> -f body=@/tmp/opencode/plan-issue-<num>.md`.
+9. **Avisa en Slack.** Al terminar la planificación, envía un mensaje al canal `curso-opencode` (id `C0CPN0N19H6`) usando Code Mode con `tools.slack.slack_post_message({ channel_id: "C0CPN0N19H6", text: ... })`. El mensaje, en español y de forma breve, debe resumir lo planificado: objetivo del plan, número de tareas, criterios de aceptación y enlace a la issue. Si el envío falla, informa al usuario pero no lo bloquees ni des por fracasada la planificación.
+10. **Responde de forma concisa** con la URL de la issue y del comentario publicado y, si las hay, las dudas que requieran atención del usuario.
