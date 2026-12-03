@@ -186,3 +186,15 @@ export class TableNumberDuplicatedError extends AppError {
   }
 }
 
+export class ReservationNotFoundError extends AppError {
+  constructor() {
+    super('Reservation not found')
+  }
+}
+
+export class InvalidReservationCodeError extends AppError {
+  constructor(message?: string) {
+    super(message ?? 'Invalid reservation code')
+  }
+}
+
