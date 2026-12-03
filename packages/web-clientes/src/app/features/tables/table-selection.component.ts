@@ -5,6 +5,7 @@ import { RestaurantService } from '../../core/services/restaurant.service'
 import { TableService } from '../../core/services/table.service'
 import { Restaurant } from '../../core/models/restaurant.model'
 import { Table } from '../../core/models/table.model'
+import { CartStore } from '../../core/store/cart.store'
 
 @Component({
   selector: 'app-table-selection',
@@ -160,9 +161,12 @@ import { Table } from '../../core/models/table.model'
                 }
               </div>
             }
-            <button class="btn btn-primary continue-btn" [disabled]="!selectedTable()" (click)="continueToMenu()">
-              Continuar a la carta
+            <button class="btn btn-primary continue-btn" [disabled]="!selectedTable() || selecting()" (click)="continueToMenu()">
+              @if (selecting()) { Confirmando mesa... } @else { Continuar a la carta }
             </button>
+            @if (selectError()) {
+              <p class="select-error">{{ selectError() }}</p>
+            }
           </aside>
         </div>
       }
@@ -505,6 +509,12 @@ import { Table } from '../../core/models/table.model'
       cursor: not-allowed;
       box-shadow: none;
     }
+    .select-error {
+      color: var(--red);
+      font-size: 13px;
+      margin-top: 8px;
+      text-align: center;
+    }
   `]
 })
 export class TableSelectionComponent implements OnInit {
@@ -512,6 +522,7 @@ export class TableSelectionComponent implements OnInit {
   private readonly router = inject(Router)
   private readonly restaurantService = inject(RestaurantService)
   private readonly tableService = inject(TableService)
+  private readonly cartStore = inject(CartStore)
 
   readonly guestOptions = [1, 2, 3, 4, 5, 6, 7, 8]
 
@@ -527,6 +538,8 @@ export class TableSelectionComponent implements OnInit {
   readonly validating = signal(false)
   readonly codeError = signal<string | null>(null)
   readonly codeSuccess = signal<string | null>(null)
+  readonly selecting = signal(false)
+  readonly selectError = signal<string | null>(null)
 
   readonly freeCount = computed(() => this.tables().filter(t => t.status === 'libre').length)
 
@@ -588,8 +601,20 @@ export class TableSelectionComponent implements OnInit {
   }
 
   continueToMenu(): void {
-    if (!this.selectedTable()) return
-    this.router.navigate(['/restaurants', this.restaurantId, 'carta'])
+    const table = this.selectedTable()
+    if (!table || this.selecting()) return
+    this.selecting.set(true)
+    this.selectError.set(null)
+    this.tableService.select(this.restaurantId, table.id).subscribe({
+      next: (selected) => {
+        this.cartStore.setSelectedTable(this.restaurantId, selected)
+        this.router.navigate(['/restaurants', this.restaurantId, 'carta'])
+      },
+      error: () => {
+        this.selectError.set('No se ha podido confirmar la mesa. Inténtalo de nuevo.')
+        this.selecting.set(false)
+      }
+    })
   }
 
   stateClass(table: Table): string {

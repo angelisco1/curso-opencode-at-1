@@ -16,4 +16,8 @@ export class TableService {
   validateCode(restaurantId: string, code: string): Observable<Table> {
     return this.http.post<Table>(`${this.apiUrl}/public/restaurants/${restaurantId}/reservations/validate`, { code })
   }
+
+  select(restaurantId: string, tableId: string): Observable<Table> {
+    return this.http.post<Table>(`${this.apiUrl}/public/restaurants/${restaurantId}/tables/${tableId}/select`, {})
+  }
 }
