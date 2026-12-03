@@ -2,6 +2,17 @@
   <h1>Salón</h1>
 </div>
 
+@if (reservationStore.code()) {
+  <div class="reservation-alert" role="status">
+    <div class="reservation-alert-text">
+      <span class="reservation-alert-title">Reserva creada</span>
+      <span>Comunica este código al cliente:</span>
+    </div>
+    <strong class="reservation-code">{{ reservationStore.code() }}</strong>
+    <button class="btn btn-secondary btn-sm" (click)="dismissReservationCode()">Cerrar</button>
+  </div>
+}
+
 @if (tableStore.error()) {
   <div class="alert-error">{{ tableStore.error() }}</div>
 }
@@ -54,6 +65,47 @@
         <button class="btn btn-secondary btn-sm" (click)="closeStatusPanel()">Cerrar</button>
       </div>
     </div>
+  }
+</section>
+
+<section class="salon-section">
+  <h2>Crear reserva</h2>
+  @if (reservationStore.error()) {
+    <div class="alert-error">{{ reservationStore.error() }}</div>
+  }
+  @if (freeTables().length === 0) {
+    <div class="empty-state">
+      <p>No hay mesas libres para reservar</p>
+    </div>
+  } @else {
+    <form class="reservation-form" (ngSubmit)="createReservation()">
+      <div class="form-group">
+        <label for="reservation-table">Mesa libre</label>
+        <select id="reservation-table" name="tableId" class="form-control"
+                [ngModel]="reservationTableId()" (ngModelChange)="reservationTableId.set($event)">
+          <option value="" disabled>Selecciona una mesa</option>
+          @for (table of freeTables(); track table.id) {
+            <option [value]="table.id">Mesa {{ table.number }} · {{ table.capacity }} personas</option>
+          }
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="reservation-guests">Número de personas</label>
+        <input id="reservation-guests" name="guests" type="number" min="1" class="form-control"
+               [ngModel]="reservationGuests()" (ngModelChange)="reservationGuests.set($event)">
+      </div>
+      <button type="submit" class="btn btn-primary" [disabled]="!canCreateReservation">
+        @if (reservationStore.loading()) { Creando... } @else { Crear reserva }
+      </button>
+      @if (selectedFreeTable()) {
+        <p class="form-hint">
+          Aforo de la mesa {{ selectedFreeTable()?.number }}: {{ selectedFreeTable()?.capacity }} personas
+        </p>
+      }
+      @if (guestsExceedCapacity()) {
+        <p class="form-hint form-hint-error">El número de personas supera el aforo de la mesa</p>
+      }
+    </form>
   }
 </section>
 

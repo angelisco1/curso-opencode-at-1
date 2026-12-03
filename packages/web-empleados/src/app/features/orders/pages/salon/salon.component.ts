@@ -1,12 +1,15 @@
 import { Component, computed, inject, OnInit, OnDestroy, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { AuthStore } from '@resttek/web-shared';
 import { OrderStore } from '../../store/order.store';
 import { TableStore } from '../../../tables/store/table.store';
+import { ReservationStore } from '../../../tables/store/reservation.store';
 import { Table, TableStatus } from '../../../tables/models/table.model';
 
 @Component({
   selector: 'app-salon',
   standalone: true,
+  imports: [FormsModule],
   templateUrl: './salon.component.html',
   styleUrl: './salon.component.css'
 })
@@ -14,6 +17,7 @@ export class SalonComponent implements OnInit, OnDestroy {
   private readonly authStore = inject(AuthStore);
   readonly orderStore = inject(OrderStore);
   readonly tableStore = inject(TableStore);
+  readonly reservationStore = inject(ReservationStore);
 
   readonly restaurantId = this.authStore.user()?.restaurantId ?? null;
 
@@ -32,6 +36,31 @@ export class SalonComponent implements OnInit, OnDestroy {
     }
     return [{ status: 'libre', label: 'Liberar mesa' }];
   });
+
+  readonly freeTables = computed(() =>
+    this.tableStore.tables().filter(table => table.status === 'libre')
+  );
+
+  readonly reservationTableId = signal('');
+  readonly reservationGuests = signal(2);
+  readonly selectedFreeTable = computed(() =>
+    this.freeTables().find(table => table.id === this.reservationTableId()) ?? null
+  );
+
+  readonly guestsExceedCapacity = computed(() => {
+    const table = this.selectedFreeTable();
+    return !!table && this.reservationGuests() > table.capacity;
+  });
+
+  get canCreateReservation(): boolean {
+    return (
+      !!this.restaurantId &&
+      !!this.selectedFreeTable() &&
+      this.reservationGuests() >= 1 &&
+      !this.guestsExceedCapacity() &&
+      !this.reservationStore.loading()
+    );
+  }
 
   ngOnInit(): void {
     if (this.restaurantId) {
@@ -87,6 +116,23 @@ export class SalonComponent implements OnInit, OnDestroy {
       classes.push('table-selected');
     }
     return classes.join(' ');
+  }
+
+  createReservation(): void {
+    const table = this.selectedFreeTable();
+    if (!this.restaurantId || !table || !this.canCreateReservation) {
+      return;
+    }
+    this.reservationStore.createReservation(
+      this.restaurantId,
+      table.id,
+      this.reservationGuests()
+    );
+    this.reservationTableId.set('');
+  }
+
+  dismissReservationCode(): void {
+    this.reservationStore.clear();
   }
 
   deliver(orderId: string, itemId: string): void {

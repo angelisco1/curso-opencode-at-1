@@ -48,4 +48,12 @@ export class TableStore {
       this._error.set(err.message || 'Error al cambiar el estado de la mesa');
     }
   }
+
+  markReserved(tableId: string): void {
+    this._tables.update(tables =>
+      tables.map(table =>
+        table.id === tableId ? { ...table, status: 'reservada' } : table
+      )
+    );
+  }
 }
