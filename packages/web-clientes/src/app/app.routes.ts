@@ -16,7 +16,17 @@ export const routes: Routes = [
       },
       {
         path: 'restaurants/:id',
-        loadComponent: () => import('./features/menu/restaurant-menu.component').then(m => m.RestaurantMenuComponent)
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'mesa' },
+          {
+            path: 'mesa',
+            loadComponent: () => import('./features/tables/table-selection.component').then(m => m.TableSelectionComponent)
+          },
+          {
+            path: 'carta',
+            loadComponent: () => import('./features/menu/restaurant-menu.component').then(m => m.RestaurantMenuComponent)
+          }
+        ]
       },
       {
         path: 'cart',
