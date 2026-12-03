@@ -1,4 +1,10 @@
 import { Injectable, signal, computed } from '@angular/core'
+import { Table } from '../models/table.model'
+
+export interface SelectedTable {
+  restaurantId: string
+  table: Table
+}
 
 export interface Dish {
   id: string
@@ -21,9 +27,11 @@ export interface CartItem {
 export class CartStore {
   private readonly _items = signal<CartItem[]>([])
   private readonly _restaurantId = signal<string | null>(null)
+  private readonly _selectedTable = signal<SelectedTable | null>(null)
 
   readonly items = this._items.asReadonly()
   readonly restaurantId = this._restaurantId.asReadonly()
+  readonly selectedTable = this._selectedTable.asReadonly()
 
   readonly total = computed(() =>
     this._items().reduce((sum, item) => sum + item.dish.price * item.quantity, 0)
@@ -74,8 +82,13 @@ export class CartStore {
     this._items.set(items)
   }
 
+  setSelectedTable(restaurantId: string, table: Table): void {
+    this._selectedTable.set({ restaurantId, table })
+  }
+
   clear(): void {
     this._items.set([])
     this._restaurantId.set(null)
+    this._selectedTable.set(null)
   }
 }

@@ -6,6 +6,7 @@ import { DishService } from '../../core/services/dish.service'
 import { RestaurantService } from '../../core/services/restaurant.service'
 import { CartStore, Dish } from '../../core/store/cart.store'
 import { Restaurant } from '../../core/models/restaurant.model'
+import { Table } from '../../core/models/table.model'
 
 @Component({
   selector: 'app-restaurant-menu',
@@ -17,6 +18,12 @@ import { Restaurant } from '../../core/models/restaurant.model'
         <div>
           <a routerLink="/restaurants" class="back-link">← Volver a restaurantes</a>
           <h1>{{ restaurant()?.name || 'Cargando...' }}</h1>
+          @if (activeTable(); as table) {
+            <p class="table-chip">
+              <lucide-icon name="armchair" [size]="14"></lucide-icon>
+              Mesa M{{ table.number }} · {{ table.capacity }} personas
+            </p>
+          }
         </div>
       </div>
 
@@ -93,6 +100,19 @@ import { Restaurant } from '../../core/models/restaurant.model'
       color: var(--text-muted);
       margin-bottom: 8px;
       display: inline-block;
+    }
+    .table-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      padding: 3px 12px;
+      border-radius: 20px;
+      background: var(--green-glow);
+      border: 1px solid var(--green-medium);
+      color: var(--green-light);
+      font-size: 12px;
+      font-weight: 500;
     }
     .menu-layout {
       display: grid;
@@ -232,9 +252,16 @@ export class RestaurantMenuComponent implements OnInit {
     })
   })
 
+  private restaurantId = ''
+
   ngOnInit(): void {
-    const restaurantId = this.route.snapshot.paramMap.get('id')!
-    this.loadData(restaurantId)
+    this.restaurantId = this.route.snapshot.paramMap.get('id')!
+    this.loadData(this.restaurantId)
+  }
+
+  activeTable(): Table | null {
+    const selected = this.cartStore.selectedTable()
+    return selected && selected.restaurantId === this.restaurantId ? selected.table : null
   }
 
   private loadData(restaurantId: string): void {

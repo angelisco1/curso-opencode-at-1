@@ -207,7 +207,10 @@ export class CartComponent {
       notes: item.notes || null
     }))
 
-    this.orderService.createOrder(restaurantId, items).subscribe({
+    const selected = this.cartStore.selectedTable()
+    const tableId = selected && selected.restaurantId === restaurantId ? selected.table.id : null
+
+    this.orderService.createOrder(restaurantId, items, tableId).subscribe({
       next: (order) => {
         this.cartStore.clear()
         this.router.navigate(['/orders', order.id])
