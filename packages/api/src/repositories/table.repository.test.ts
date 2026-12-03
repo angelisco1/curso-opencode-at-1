@@ -1,5 +1,8 @@
+import { SqliteTableRepository } from './table.repository.js'
 import { Database } from '@config/database.js'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import type { Table } from '@models/table.model.js'
+import { TableNumberDuplicatedError } from '@errors/DomainErrors.js'
 
 const insertRestaurant = (db: Database, id: string) => db.run(
     'INSERT INTO restaurants (id, name, address, email, phone, owner_first_name, owner_last_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -78,5 +81,123 @@ describe('tables and reservations schema (migration)', () => {
             'INSERT INTO reservations (id, restaurant_id, table_id, code, guests, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             ['res-orphan', 'r1', 'non-existent-table', 'RT-9999', 2, 'pendiente', new Date().toISOString(), new Date().toISOString()]
         )).rejects.toThrow()
+    })
+})
+
+const buildTable = (overrides: Partial<Table> = {}): Table => ({
+    id: 'table-1',
+    restaurantId: 'r1',
+    number: 1,
+    description: null,
+    capacity: 4,
+    status: 'libre',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    ...overrides
+})
+
+describe('SqliteTableRepository (Integration)', () => {
+    let db: Database
+    let repo: SqliteTableRepository
+
+    beforeAll(async () => {
+        process.env.NODE_ENV = 'test'
+        db = new Database()
+        await db.initialize()
+        await insertRestaurant(db, 'r1')
+        await insertRestaurant(db, 'r2')
+        repo = new SqliteTableRepository(db)
+    })
+
+    afterAll(async () => {
+        await db.close()
+    })
+
+    it('should create a table and find it by id', async () => {
+        await repo.create(buildTable({ id: 't1', number: 1, description: 'Junto a la ventana', capacity: 4 }))
+
+        const found = await repo.findById('t1')
+        expect(found).not.toBeNull()
+        expect(found).toMatchObject({
+            id: 't1',
+            restaurantId: 'r1',
+            number: 1,
+            description: 'Junto a la ventana',
+            capacity: 4,
+            status: 'libre'
+        })
+    })
+
+    it('should return null for a non-existent id', async () => {
+        const found = await repo.findById('non-existent')
+        expect(found).toBeNull()
+    })
+
+    it('should find tables by restaurant ordered by number', async () => {
+        await repo.create(buildTable({ id: 't3', number: 3 }))
+        await repo.create(buildTable({ id: 't2', number: 2 }))
+        await repo.create(buildTable({ id: 't-other', restaurantId: 'r2', number: 10 }))
+
+        const tables = await repo.findByRestaurant('r1')
+        expect(tables.map(t => t.number)).toEqual([1, 2, 3])
+        expect(tables.every(t => t.restaurantId === 'r1')).toBe(true)
+    })
+
+    it('should return an empty array when the restaurant has no tables', async () => {
+        const tables = await repo.findByRestaurant('restaurant-without-tables')
+        expect(tables).toEqual([])
+    })
+
+    it('should find a table by restaurant and number', async () => {
+        const found = await repo.findByRestaurantAndNumber('r1', 2)
+        expect(found?.id).toBe('t2')
+
+        const notFound = await repo.findByRestaurantAndNumber('r1', 99)
+        expect(notFound).toBeNull()
+    })
+
+    it('should reject a duplicated number in the same restaurant', async () => {
+        await expect(repo.create(buildTable({ id: 't-dup', number: 1 })))
+            .rejects.toThrow(TableNumberDuplicatedError)
+    })
+
+    it('should allow the same number in a different restaurant', async () => {
+        await repo.create(buildTable({ id: 't-r2-1', restaurantId: 'r2', number: 1 }))
+
+        const found = await repo.findByRestaurantAndNumber('r2', 1)
+        expect(found?.id).toBe('t-r2-1')
+    })
+
+    it('should update an existing table', async () => {
+        const existing = await repo.findById('t1')
+        await repo.update({
+            ...existing!,
+            description: 'Mesa reformada',
+            capacity: 6
+        })
+
+        const found = await repo.findById('t1')
+        expect(found?.description).toBe('Mesa reformada')
+        expect(found?.capacity).toBe(6)
+        expect(found?.number).toBe(1)
+    })
+
+    it('should persist the new status on updateStatus', async () => {
+        await repo.updateStatus('t1', 'ocupada')
+        expect((await repo.findById('t1'))?.status).toBe('ocupada')
+
+        await repo.updateStatus('t1', 'reservada')
+        expect((await repo.findById('t1'))?.status).toBe('reservada')
+
+        await repo.updateStatus('t1', 'libre')
+        expect((await repo.findById('t1'))?.status).toBe('libre')
+    })
+
+    it('should delete a table', async () => {
+        await repo.delete('t3')
+
+        const found = await repo.findById('t3')
+        expect(found).toBeNull()
+        expect((await repo.findByRestaurant('r1')).map(t => t.number)).toEqual([1, 2])
     })
 })
