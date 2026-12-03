@@ -6,7 +6,8 @@ const NOT_FOUND_ERRORS = [
     'RestaurantNotFoundError',
     'IngredientNotFoundError',
     'DishNotFoundError',
-    'TableNotFoundError'
+    'TableNotFoundError',
+    'ReservationNotFoundError'
 ]
 
 const UNAUTHORIZED_ERRORS = [

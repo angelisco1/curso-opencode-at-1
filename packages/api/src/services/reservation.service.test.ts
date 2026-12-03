@@ -206,6 +206,18 @@ describe('ReservationService', () => {
                 .rejects.toThrow(InvalidReservationCodeError)
         })
 
+        it('should fail the second time when the same code is validated twice', async () => {
+            const first = await service.validateCode('rest-1', 'RT-4821')
+            expect(first.id).toBe('table-1')
+
+            await expect(service.validateCode('rest-1', 'RT-4821'))
+                .rejects.toThrow(InvalidReservationCodeError)
+
+            const reservation = (await reservationRepo.findByCode('rest-1', 'RT-4821'))!
+            expect((await reservationRepo.findById(reservation.id))?.status).toBe('utilizada')
+            expect((await tableRepo.findById('table-1'))?.status).toBe('reservada')
+        })
+
         it('should throw InvalidReservationCodeError for a malformed code', async () => {
             await expect(service.validateCode('rest-1', 'no-es-un-codigo'))
                 .rejects.toThrow(InvalidReservationCodeError)
