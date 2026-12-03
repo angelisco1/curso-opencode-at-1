@@ -3,6 +3,7 @@ import { Database } from '@config/database.js'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import type { Reservation } from '@models/reservation.model.js'
 import { DEFAULT_RESERVATION_STATUS } from '@models/reservation.model.js'
+import { InvalidReservationCodeError } from '@errors/DomainErrors.js'
 
 const buildReservation = (overrides: Partial<Reservation> = {}): Reservation => ({
     id: 'res-1',
@@ -101,8 +102,8 @@ describe('SqliteReservationRepository (Integration)', () => {
         expect(after?.code).toBe('RT-4821')
     })
 
-    it('should reject a duplicated code', async () => {
+    it('should reject a duplicated code with InvalidReservationCodeError', async () => {
         await expect(repo.create(buildReservation({ id: 'res-dup', code: 'RT-4821' })))
-            .rejects.toThrow()
+            .rejects.toThrow(InvalidReservationCodeError)
     })
 })

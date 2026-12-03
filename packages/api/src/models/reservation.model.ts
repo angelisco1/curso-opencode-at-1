@@ -6,6 +6,8 @@ export type ReservationStatusType = typeof VALID_RESERVATION_STATUSES[number]
 
 export const DEFAULT_RESERVATION_STATUS: ReservationStatusType = 'pendiente'
 
+export const RESERVATION_CODE_PATTERN = /^RT-\d{4}$/
+
 export interface Reservation {
     id: string
     restaurantId: string

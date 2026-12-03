@@ -1,5 +1,6 @@
 import { Database } from '@config/database.js'
 import type { Reservation, ReservationStatusType } from '@models/reservation.model.js'
+import { InvalidReservationCodeError } from '@errors/DomainErrors.js'
 
 interface ReservationRow {
     id: string
@@ -29,10 +30,21 @@ export class SqliteReservationRepository implements ReservationRepository {
     constructor(private db: Database) {}
 
     async create(reservation: Reservation): Promise<void> {
-        await this.db.run(
-            'INSERT INTO reservations (id, restaurant_id, table_id, code, guests, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [reservation.id, reservation.restaurantId, reservation.tableId, reservation.code, reservation.guests, reservation.status, reservation.createdAt, reservation.updatedAt]
-        )
+        try {
+            await this.db.run(
+                'INSERT INTO reservations (id, restaurant_id, table_id, code, guests, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [reservation.id, reservation.restaurantId, reservation.tableId, reservation.code, reservation.guests, reservation.status, reservation.createdAt, reservation.updatedAt]
+            )
+        } catch (error) {
+            if (
+                error instanceof Error &&
+                'code' in error && error.code === 'SQLITE_CONSTRAINT' &&
+                error.message.includes('reservations.code')
+            ) {
+                throw new InvalidReservationCodeError('Reservation code is already in use')
+            }
+            throw error
+        }
     }
 
     async findById(id: string): Promise<Reservation | null> {
