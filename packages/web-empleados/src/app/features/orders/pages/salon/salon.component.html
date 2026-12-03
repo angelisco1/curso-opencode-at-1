@@ -2,28 +2,129 @@
   <h1>Salón</h1>
 </div>
 
-@if (orderStore.loading() && orderStore.orders().length === 0) {
-  <div class="spinner"></div>
+@if (reservationStore.code()) {
+  <div class="reservation-alert" role="status">
+    <div class="reservation-alert-text">
+      <span class="reservation-alert-title">Reserva creada</span>
+      <span>Comunica este código al cliente:</span>
+    </div>
+    <strong class="reservation-code">{{ reservationStore.code() }}</strong>
+    <button class="btn btn-secondary btn-sm" (click)="dismissReservationCode()">Cerrar</button>
+  </div>
 }
 
+@if (tableStore.error()) {
+  <div class="alert-error">{{ tableStore.error() }}</div>
+}
 @if (orderStore.error()) {
   <div class="alert-error">{{ orderStore.error() }}</div>
 }
 
-@if (!orderStore.loading() || orderStore.orders().length > 0) {
-  @if (readyOrders.length === 0) {
+<section class="salon-section">
+  <div class="section-header">
+    <h2>Mesas del salón</h2>
+    <div class="table-legend">
+      <span class="legend-item"><i class="legend-dot legend-libre"></i>Libre</span>
+      <span class="legend-item"><i class="legend-dot legend-ocupada"></i>Ocupada</span>
+      <span class="legend-item"><i class="legend-dot legend-reservada"></i>Reservada</span>
+    </div>
+  </div>
+
+  @if (tableStore.loading() && tableStore.tables().length === 0) {
+    <div class="spinner"></div>
+  }
+
+  @if (tableStore.tables().length === 0 && !tableStore.loading()) {
     <div class="empty-state">
-      <p>No hay productos listos para entregar</p>
+      <p>No hay mesas configuradas</p>
+    </div>
+  } @else {
+    <div class="tables-grid">
+      @for (table of tableStore.tables(); track table.id) {
+        <button type="button" [class]="tileClass(table)" (click)="selectTable(table)">
+          <span class="table-number">Mesa {{ table.number }}</span>
+          <span class="table-capacity">{{ table.capacity }} personas</span>
+          <span class="table-status">{{ table.status }}</span>
+        </button>
+      }
+    </div>
+  }
+
+  @if (selectedTable()) {
+    <div class="status-panel">
+      <div>
+        <h3>Mesa {{ selectedTable()?.number }}</h3>
+        <p>Estado actual: <strong>{{ selectedTable()?.status }}</strong></p>
+      </div>
+      <div class="actions">
+        @for (option of statusOptions(); track option.status) {
+          <button class="btn btn-primary btn-sm" (click)="changeStatus(option.status)">
+            {{ option.label }}
+          </button>
+        }
+        <button class="btn btn-secondary btn-sm" (click)="closeStatusPanel()">Cerrar</button>
+      </div>
+    </div>
+  }
+</section>
+
+<section class="salon-section">
+  <h2>Crear reserva</h2>
+  @if (reservationStore.error()) {
+    <div class="alert-error">{{ reservationStore.error() }}</div>
+  }
+  @if (freeTables().length === 0) {
+    <div class="empty-state">
+      <p>No hay mesas libres para reservar</p>
+    </div>
+  } @else {
+    <form class="reservation-form" (ngSubmit)="createReservation()">
+      <div class="form-group">
+        <label for="reservation-table">Mesa libre</label>
+        <select id="reservation-table" name="tableId" class="form-control"
+                [ngModel]="reservationTableId()" (ngModelChange)="reservationTableId.set($event)">
+          <option value="" disabled>Selecciona una mesa</option>
+          @for (table of freeTables(); track table.id) {
+            <option [value]="table.id">Mesa {{ table.number }} · {{ table.capacity }} personas</option>
+          }
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="reservation-guests">Número de personas</label>
+        <input id="reservation-guests" name="guests" type="number" min="1" class="form-control"
+               [ngModel]="reservationGuests()" (ngModelChange)="reservationGuests.set($event)">
+      </div>
+      <button type="submit" class="btn btn-primary" [disabled]="!canCreateReservation">
+        @if (reservationStore.loading()) { Creando... } @else { Crear reserva }
+      </button>
+      @if (selectedFreeTable()) {
+        <p class="form-hint">
+          Aforo de la mesa {{ selectedFreeTable()?.number }}: {{ selectedFreeTable()?.capacity }} personas
+        </p>
+      }
+      @if (guestsExceedCapacity()) {
+        <p class="form-hint form-hint-error">El número de personas supera el aforo de la mesa</p>
+      }
+    </form>
+  }
+</section>
+
+<section class="salon-section">
+  <h2>Pedidos de las mesas ocupadas</h2>
+  @if (orderStore.loading() && orderStore.orders().length === 0) {
+    <div class="spinner"></div>
+  }
+  @if (occupiedTableOrders.length === 0) {
+    <div class="empty-state">
+      <p>No hay pedidos en las mesas ocupadas</p>
     </div>
   } @else {
     <div class="orders-grid">
-      @for (order of readyOrders; track order.id) {
+      @for (order of occupiedTableOrders; track order.id) {
         <div class="order-card">
           <div class="order-header">
             <span class="order-id">Pedido #{{ order.id.substring(0, 8) }}</span>
-            @if (order.tableId) {
-              <span class="table-badge table-highlight">Mesa {{ order.tableId }}</span>
-            }
+            <span class="table-badge table-highlight">{{ tableNumber(order.tableId) }}</span>
           </div>
           <div class="order-items">
             @for (item of order.items; track item.id) {
@@ -37,9 +138,6 @@
                 </div>
                 <div class="item-actions">
                   <span [class]="getStatusClass(item.status)">{{ item.status }}</span>
-                  <button class="btn btn-sm btn-primary" (click)="deliver(order.id, item.id)">
-                    Entregar
-                  </button>
                 </div>
               </div>
             }
@@ -48,4 +146,47 @@
       }
     </div>
   }
-}
+</section>
+
+<section class="salon-section">
+  <h2>Productos listos para entregar</h2>
+  @if (!orderStore.loading() || orderStore.orders().length > 0) {
+    @if (readyOrders.length === 0) {
+      <div class="empty-state">
+        <p>No hay productos listos para entregar</p>
+      </div>
+    } @else {
+      <div class="orders-grid">
+        @for (order of readyOrders; track order.id) {
+          <div class="order-card">
+            <div class="order-header">
+              <span class="order-id">Pedido #{{ order.id.substring(0, 8) }}</span>
+              @if (order.tableId) {
+                <span class="table-badge table-highlight">{{ tableNumber(order.tableId) }}</span>
+              }
+            </div>
+            <div class="order-items">
+              @for (item of order.items; track item.id) {
+                <div class="order-item">
+                  <div class="item-info">
+                    <span class="item-quantity">{{ item.quantity }}x</span>
+                    <span class="item-name">{{ item.dishName || 'Producto' }}</span>
+                    @if (item.notes) {
+                      <span class="item-notes">{{ item.notes }}</span>
+                    }
+                  </div>
+                  <div class="item-actions">
+                    <span [class]="getStatusClass(item.status)">{{ item.status }}</span>
+                    <button class="btn btn-sm btn-primary" (click)="deliver(order.id, item.id)">
+                      Entregar
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+  }
+</section>

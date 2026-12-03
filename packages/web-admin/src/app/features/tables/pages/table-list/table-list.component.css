@@ -1,0 +1,19 @@
+.table-number {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.table-desc-empty {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.badge-danger {
+  background: var(--red-glow);
+  color: var(--red);
+}
+
+.badge-warning {
+  background: rgba(250, 204, 21, 0.15);
+  color: var(--yellow);
+}

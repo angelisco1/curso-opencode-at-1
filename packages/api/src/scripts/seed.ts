@@ -71,6 +71,26 @@ const seed = async () => {
 
         console.log('Restaurants created.')
 
+        const sampleTables = [
+            { number: 1, description: 'Mesa individual junto a la ventana', capacity: 1 },
+            { number: 2, description: 'Mesa para dos en la terraza', capacity: 2 },
+            { number: 3, description: 'Mesa cuadrada en el centro del salón', capacity: 4 },
+            { number: 4, description: 'Mesa grande para familias', capacity: 6 },
+            { number: 5, description: 'Mesa redonda del salón principal', capacity: 8 },
+            { number: 6, description: 'Mesa en la terraza', capacity: 4 },
+        ]
+
+        for (const restaurantId of ['rest-1', 'rest-2']) {
+            for (const table of sampleTables) {
+                await dbConfig.run(`
+                    INSERT OR IGNORE INTO tables (id, restaurant_id, number, description, capacity, status, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                `, [`table-${restaurantId}-${table.number}`, restaurantId, table.number, table.description, table.capacity, 'libre', new Date().toISOString(), new Date().toISOString()])
+            }
+        }
+
+        console.log('Tables created: 6 tables per restaurant')
+
         const ingredientsRest1 = [
             { id: randomUUID(), name: 'Tomate', unit: 'kg' },
             { id: randomUUID(), name: 'Queso mozzarella', unit: 'kg' },
