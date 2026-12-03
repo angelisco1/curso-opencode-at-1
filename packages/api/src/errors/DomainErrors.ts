@@ -162,3 +162,39 @@ export class OrderNotFoundError extends AppError {
   }
 }
 
+export class TableNotFoundError extends AppError {
+  constructor() {
+    super('Table not found')
+  }
+}
+
+export class InvalidTableStatusError extends AppError {
+  constructor(message?: string) {
+    super(message ?? 'Invalid table status')
+  }
+}
+
+export class InvalidTableCapacityError extends AppError {
+  constructor(message?: string) {
+    super(message ?? 'Table capacity must be a positive number')
+  }
+}
+
+export class TableNumberDuplicatedError extends AppError {
+  constructor() {
+    super('Table number is already in use for this restaurant')
+  }
+}
+
+export class ReservationNotFoundError extends AppError {
+  constructor() {
+    super('Reservation not found')
+  }
+}
+
+export class InvalidReservationCodeError extends AppError {
+  constructor(message?: string) {
+    super(message ?? 'Invalid reservation code')
+  }
+}
+
